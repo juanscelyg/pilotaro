@@ -18,19 +18,19 @@
 
 /**/pilotaro_node:
   ros__parameters:
-    # Generated from x500.urdf.xacro by update_vehicle_params.py (2026-11-10)
+    # Generated from x500.urdf.xacro by update_vehicle_params.py (2026-12-08)
     vehicle:
-      mass: 2.11431                                        # [kg]
-      gravity: 9.8                                         # [m/s^2] (kept, not in the URDF)
-      inertia: [0.0238949, 0.0244645, 0.0444875]           # [kg m^2] about the center of mass
-      rotor_x: [0.171872, -0.176128, 0.171872, -0.176128]  # [m] from the center of mass
-      rotor_y: [-0.174, 0.174, 0.174, -0.174]              # [m] from the center of mass
-      rotor_z: [0.058648, 0.058648, 0.058648, 0.058648]    # [m] from the center of mass
+      mass: 2.63331                                          # [kg]
+      gravity: 9.8                                           # [m/s^2] (kept, not in the URDF)
+      inertia: [0.0288968, 0.0309622, 0.0465034]             # [kg m^2] about the center of mass
+      rotor_x: [0.16819, -0.17981, 0.16819, -0.17981]        # [m] from the center of mass
+      rotor_y: [-0.174, 0.174, 0.174, -0.174]                # [m] from the center of mass
+      rotor_z: [0.0410624, 0.0410624, 0.0410624, 0.0410624]  # [m] from the center of mass
       # thrust direction (x, y, z) per rotor
       rotor_axis: [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
-      rotor_direction: [1.0, 1.0, -1.0, -1.0]              # 1 = ccw, -1 = cw
-      motor_constant: 8.54858e-06                          # thrust = k * w * |w|
-      moment_constant: 0.016                               # drag torque = c * thrust
-      min_rot_velocity: 100.0                              # [rad/s] (kept, not in the URDF)
-      max_rot_velocity: 1000.0                             # [rad/s]
-      reversible: false                                    # thrusters spin (and push) both ways
+      rotor_direction: [1.0, 1.0, -1.0, -1.0]                # 1 = ccw, -1 = cw
+      motor_constant: 8.54858e-06                            # thrust = k * w * |w|
+      moment_constant: 0.016                                 # drag torque = c * thrust
+      min_rot_velocity: 100.0                                # [rad/s] (kept, not in the URDF)
+      max_rot_velocity: 1000.0                               # [rad/s]
+      reversible: false                                      # thrusters spin (and push) both ways

@@ -49,12 +49,14 @@ SENSOR_TYPES = {
     'magnetometer': ('sensor_msgs/msg/MagneticField', 'gz.msgs.Magnetometer'),
     'navsat': ('sensor_msgs/msg/NavSatFix', 'gz.msgs.NavSat'),
     'camera': ('sensor_msgs/msg/Image', 'gz.msgs.Image'),
+    'depth_camera': ('sensor_msgs/msg/Image', 'gz.msgs.Image'),
     'gpu_lidar': ('sensor_msgs/msg/LaserScan', 'gz.msgs.LaserScan'),
 }
+POINTS = ('sensor_msgs/msg/PointCloud2', 'gz.msgs.PointCloudPacked')
 
 
 def bridge_topics(robot, urdf):
-    """(topic, ros type, gz type, direction) of every bridged topic of a robot."""
+    """(topic, ros type, gz type, direction[, ROS topic]) of every bridged topic of a robot."""
     description = ET.fromstring(urdf)
     topics = [(f'/{robot}/odometry', 'nav_msgs/msg/Odometry', 'gz.msgs.Odometry', '[')]
     plugins = [p.get('filename') or '' for p in description.iter('plugin')]
@@ -74,10 +76,22 @@ def bridge_topics(robot, urdf):
         topic = sensor.findtext('topic')
         if kind not in SENSOR_TYPES or not topic:
             continue
-        topics.append((topic.strip(), *SENSOR_TYPES[kind], '['))
+        topic = topic.strip()
+        topics.append((topic, *SENSOR_TYPES[kind], '['))
         info = sensor.findtext('camera/camera_info_topic')
-        if kind == 'camera' and info:
+        if kind in ('camera', 'depth_camera') and info:
             topics.append((info.strip(), 'sensor_msgs/msg/CameraInfo', 'gz.msgs.CameraInfo', '['))
+        # Point clouds on <topic>/points: depth cameras, and lidars with more than one beam.
+        # A 3D lidar is published as <prefix>/scan, its cloud goes to <prefix>/points
+        beams = int(sensor.findtext('lidar/scan/vertical/samples', '1'))
+        if kind == 'depth_camera' or (kind == 'gpu_lidar' and beams > 1):
+            points = f'{topic}/points'
+            ros_points = points
+            if kind == 'gpu_lidar' and topic.endswith('/scan'):
+                ros_points = topic[:-len('/scan')] + '/points'
+            elif kind == 'depth_camera' and topic.endswith('/image'):
+                ros_points = topic[:-len('/image')] + '/points'
+            topics.append((points, *POINTS, '[', ros_points))
     return topics
 
 
@@ -162,13 +176,15 @@ def launch_robot(context):
         ],
     )
 
+    # (topic, ros type, gz type, direction[, ROS topic if it is not the Gazebo one])
+    topics = bridge_topics(robot, urdf)
     bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
         name=f'{robot}_bridge',
         output='screen',
-        arguments=[f'{topic}@{ros_type}{d}{gz_type}'
-                   for topic, ros_type, gz_type, d in bridge_topics(robot, urdf)],
+        arguments=[f'{t[0]}@{t[1]}{t[3]}{t[2]}' for t in topics],
+        remappings=[(t[0], t[4]) for t in topics if len(t) > 4 and t[4] != t[0]],
         parameters=[{'use_sim_time': True}],
     )
 

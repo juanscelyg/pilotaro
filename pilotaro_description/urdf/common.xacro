@@ -398,6 +398,191 @@
     </gazebo>
   </xacro:macro>
 
+  <!-- ============================== 3D lidar ============================== -->
+
+  <!--
+    Spinning multi-beam lidar: /<robot>/<prefix>/points (sensor_msgs/PointCloud2, frame
+    <robot>/<prefix>_link) and /<robot>/<prefix>/scan (LaserScan of the beams).
+    x, y, z: mount on base_link (optical center); channels, vfov: beams and vertical field of
+    view [rad], symmetric about the horizon; samples: points per beam and turn; rate: turns per
+    second; range_min, range_max [m]; stddev: range noise [m]; mass, radius, length: of the
+    body (cylinder centered on the optical center), mass 0 if it is part of the frame mass
+  -->
+  <xacro:macro name="pilotaro_lidar_3d"
+               params="robot prefix x y z channels vfov samples rate range_min range_max
+                       stddev:=0.01 mass:=0.0 radius:=0.0 length:=0.0">
+    <link name="${prefix}_link">
+      <xacro:if value="${mass > 0.0}">
+        <inertial>
+          <origin xyz="0 0 0" rpy="0 0 0"/>
+          <mass value="${mass}"/>
+          <inertia ixx="${mass * (3 * radius * radius + length * length) / 12}" ixy="0" ixz="0"
+                   iyy="${mass * (3 * radius * radius + length * length) / 12}" iyz="0"
+                   izz="${mass * radius * radius / 2}"/>
+        </inertial>
+      </xacro:if>
+      <xacro:if value="${radius > 0.0}">
+        <visual>
+          <geometry>
+            <cylinder radius="${radius}" length="${length}"/>
+          </geometry>
+          <material name="lidar_grey">
+            <color rgba="0.55 0.55 0.58 1"/>
+          </material>
+        </visual>
+      </xacro:if>
+    </link>
+    <joint name="${prefix}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${prefix}_link"/>
+      <origin xyz="${x} ${y} ${z}" rpy="0 0 0"/>
+    </joint>
+    <gazebo reference="base_link">
+      <sensor name="${prefix}" type="gpu_lidar">
+        <pose>${x} ${y} ${z} 0 0 0</pose>
+        <always_on>1</always_on>
+        <update_rate>${rate}</update_rate>
+        <topic>/${robot}/${prefix}/scan</topic>
+        <gz_frame_id>${robot}/${prefix}_link</gz_frame_id>
+        <lidar>
+          <scan>
+            <horizontal>
+              <samples>${samples}</samples>
+              <resolution>1</resolution>
+              <min_angle>${-pi}</min_angle>
+              <max_angle>${pi - 2 * pi / samples}</max_angle>
+            </horizontal>
+            <vertical>
+              <samples>${channels}</samples>
+              <resolution>1</resolution>
+              <min_angle>${-vfov / 2}</min_angle>
+              <max_angle>${vfov / 2}</max_angle>
+            </vertical>
+          </scan>
+          <range>
+            <min>${range_min}</min>
+            <max>${range_max}</max>
+            <resolution>0.001</resolution>
+          </range>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>${stddev}</stddev>
+          </noise>
+        </lidar>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
+  <!-- ============================== RGB-D camera ============================== -->
+
+  <!--
+    Depth camera with its color camera and IMU, all on one body looking along +x of
+    <prefix>_link: /<robot>/<prefix>/color/{image,camera_info}, /<robot>/<prefix>/depth/
+    {image,camera_info,points} (32FC1 depth in m, PointCloud2) and /<robot>/<prefix>/imu.
+    x, y, z, pitch: mount on base_link; color_*, depth_*: resolution, horizontal field of view
+    [rad] and frame rate of each camera; depth_min, depth_max: depth range [m]; imu_rate [Hz];
+    mass and box size (x y z) of the body, mass 0 if it is part of the frame mass
+  -->
+  <xacro:macro name="pilotaro_rgbd_camera"
+               params="robot prefix x y z pitch
+                       color_width color_height color_hfov color_rate
+                       depth_width depth_height depth_hfov depth_rate depth_min depth_max
+                       depth_stddev:=0.005 imu_rate:=200 mass:=0.0 size_x:=0.0 size_y:=0.0
+                       size_z:=0.0">
+    <link name="${prefix}_link">
+      <xacro:if value="${mass > 0.0}">
+        <xacro:pilotaro_box_inertia mass="${mass}" x="${size_x}" y="${size_y}" z="${size_z}"/>
+      </xacro:if>
+      <xacro:if value="${size_x > 0.0}">
+        <visual>
+          <geometry>
+            <box size="${size_x} ${size_y} ${size_z}"/>
+          </geometry>
+          <material name="rgbd_grey">
+            <color rgba="0.3 0.3 0.32 1"/>
+          </material>
+        </visual>
+      </xacro:if>
+    </link>
+    <joint name="${prefix}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${prefix}_link"/>
+      <origin xyz="${x} ${y} ${z}" rpy="0 ${pitch} 0"/>
+    </joint>
+    <gazebo reference="base_link">
+      <sensor name="${prefix}_color" type="camera">
+        <pose>${x} ${y} ${z} 0 ${pitch} 0</pose>
+        <always_on>1</always_on>
+        <update_rate>${color_rate}</update_rate>
+        <topic>/${robot}/${prefix}/color/image</topic>
+        <gz_frame_id>${robot}/${prefix}_link</gz_frame_id>
+        <camera name="${prefix}_color">
+          <camera_info_topic>/${robot}/${prefix}/color/camera_info</camera_info_topic>
+          <horizontal_fov>${color_hfov}</horizontal_fov>
+          <image>
+            <width>${color_width}</width>
+            <height>${color_height}</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.05</near>
+            <far>300</far>
+          </clip>
+          <noise>
+            <type>gaussian</type>
+            <mean>0</mean>
+            <stddev>0.007</stddev>
+          </noise>
+        </camera>
+      </sensor>
+      <sensor name="${prefix}_depth" type="depth_camera">
+        <pose>${x} ${y} ${z} 0 ${pitch} 0</pose>
+        <always_on>1</always_on>
+        <update_rate>${depth_rate}</update_rate>
+        <topic>/${robot}/${prefix}/depth/image</topic>
+        <gz_frame_id>${robot}/${prefix}_link</gz_frame_id>
+        <camera name="${prefix}_depth">
+          <camera_info_topic>/${robot}/${prefix}/depth/camera_info</camera_info_topic>
+          <horizontal_fov>${depth_hfov}</horizontal_fov>
+          <image>
+            <width>${depth_width}</width>
+            <height>${depth_height}</height>
+            <format>R_FLOAT32</format>
+          </image>
+          <clip>
+            <near>${depth_min}</near>
+            <far>${depth_max}</far>
+          </clip>
+          <noise>
+            <type>gaussian</type>
+            <mean>0</mean>
+            <stddev>${depth_stddev}</stddev>
+          </noise>
+        </camera>
+      </sensor>
+      <sensor name="${prefix}_imu" type="imu">
+        <pose>${x} ${y} ${z} 0 ${pitch} 0</pose>
+        <always_on>1</always_on>
+        <update_rate>${imu_rate}</update_rate>
+        <topic>/${robot}/${prefix}/imu</topic>
+        <gz_frame_id>${robot}/${prefix}_link</gz_frame_id>
+        <imu>
+          <angular_velocity>
+            <x><xacro:pilotaro_gyro_noise/></x>
+            <y><xacro:pilotaro_gyro_noise/></y>
+            <z><xacro:pilotaro_gyro_noise/></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><xacro:pilotaro_accel_noise/></x>
+            <y><xacro:pilotaro_accel_noise/></y>
+            <z><xacro:pilotaro_accel_noise/></z>
+          </linear_acceleration>
+        </imu>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
   <!-- ============================== Odometry ============================== -->
 
   <!-- Ground truth pose (world frame) and twist (body frame): /<robot>/odometry, used by
