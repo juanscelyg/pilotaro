@@ -33,8 +33,13 @@ and corrects it with GNSS, barometer, magnetometer and, optionally, an external 
   be given, its inclination is measured at the start.
 - **Outliers and recovery:** measurements beyond `innovation_gate` sigmas are rejected. If a
   sensor keeps being rejected for `reset_timeout`, its state (position, velocity or
-  barometer offset) is reset to it, as EKF2 does. This recovers, for instance, from a
-  touchdown the IMU did not sample.
+  barometer offset) is reset to it, as EKF2 does.
+- **Ground contact:** the impulse of a touchdown is shorter than the IMU period, so the IMU
+  misses it (or holds its peak for a whole period) and the filter keeps a velocity the
+  vehicle no longer has. When the GNSS velocity goes from descending to stopped at once and
+  the filter does not follow it for `contact_samples` samples, the velocity is reset to it
+  and the position uncertainty grows by the possible drift. It needs `gnss_velocity_topic`;
+  without it, `reset_timeout` recovers the filter.
 - **Cost:** about 0.2 % of a core at 250 Hz (Release build).
 
 | Parameter | Default | |
@@ -49,6 +54,7 @@ and corrects it with GNSS, barometer, magnetometer and, optionally, an external 
 | `gyro_noise`, `accel_noise` | `1e-3`, `4e-3` | Process noise densities (rad/s/√Hz, m/s²/√Hz). |
 | `gyro_bias_noise`, `accel_bias_noise`, `baro_bias_noise` | `1e-5`, `1e-4`, `5e-3` | Random walk of the biases. |
 | `innovation_gate`, `reset_timeout`, `init_time` | `5` σ, `1` s, `1` s | |
+| `contact_samples` | `3` | GNSS velocities that confirm a ground contact; 0 = not detected. |
 
 ```yaml
 /**/estimator_node:

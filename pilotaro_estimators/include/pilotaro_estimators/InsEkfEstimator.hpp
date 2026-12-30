@@ -94,7 +94,12 @@ double magnetic_yaw(
  *    noise densities), innovation_gate (sigmas, 0 = none), init_time (s)
  *  - reset_timeout (s, 0 = never): a sensor rejected by the gate for longer than this
  *    resets its state (position, velocity or barometer offset) to the measurement, as
- *    EKF2 does. It recovers the filter after an impact the IMU did not sample (touchdown)
+ *    EKF2 does. It is the last resort after an impact the IMU did not sample
+ *  - contact_samples (0 = never): ground contact. The impulse of a touchdown is shorter than
+ *    the IMU period: the IMU misses it, or holds its peak for a whole period, and the filter
+ *    keeps a velocity the vehicle no longer has. When the GNSS velocity goes from descending
+ *    to stopped at once and the filter does not follow it for this many consecutive samples,
+ *    the velocity is reset to it without waiting for the gate or reset_timeout
  *  - aiding_timeout (s, 0 = never): without an accepted position (GNSS or odometry) for
  *    longer than this, the estimate reports an unknown position (position_std 1 km), as
  *    EKF2_NOAID_TOUT, so the navigation failsafe of the states node can act
@@ -111,6 +116,9 @@ public:
 
   /// Number of state resets after sustained rejections
   int resets() const {return resets_;}
+
+  /// Number of ground contacts detected
+  int contacts() const {return contacts_;}
 
   /// Process one sample now (tests); returns true if it was an IMU sample with an estimate
   bool process(const InsMeasurement & m);
@@ -181,6 +189,16 @@ private:
   bool fuse_or_reset(InsMeasurement::Type type, double stamp, Update update, Reset reset);
 
   int resets_{0};
+
+  /// Compare a GNSS velocity with the filter, before fusing it; true when the last ones
+  /// show a ground contact the IMU did not measure
+  bool ground_contact(const Eigen::Vector3d & velocity, double stamp);
+
+  int contact_samples_{3};
+  int contacts_{0};
+  int stopped_samples_{0};       ///< Consecutive samples stopped while the filter is not
+  double stopped_since_{0.0};       ///< Stamp of the first of them [s]
+  double descent_stamp_{-1.0};       ///< Last sample descending, with the filter agreeing [s]
 
   rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imu_sub_;
   rclcpp::Subscription<sensor_msgs::msg::NavSatFix>::SharedPtr gnss_sub_;

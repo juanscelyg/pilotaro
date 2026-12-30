@@ -60,8 +60,18 @@ std::string join(const std::vector<std::string> & items, const char * sep)
   return out;
 }
 
-// Jerk limit of the acceleration feed-forward of mission legs [m/s^3]
+// Jerk limit of the acceleration feed-forward of the takeoff and of mission legs [m/s^3]
 constexpr double kMaxJerk = 3.0;
+
+/// Next acceleration feed-forward: towards the acceleration of the profile, bounded by
+/// limit (0 = not bounded) and with the jerk limited to kMaxJerk
+double slew_feedforward(double current, double target, double limit, double dt)
+{
+  if (limit > 0.0) {
+    target = std::clamp(target, -limit, limit);
+  }
+  return current + std::clamp(target - current, -kMaxJerk * dt, kMaxJerk * dt);
+}
 
 double tilt_of(const Eigen::Quaterniond & q)
 {
@@ -368,8 +378,11 @@ FlightModeMachine::update_setpoint(RobotState & robot_state, double dt, double n
         // altitude): accelerate, cruise at takeoff_speed and brake, with the speed as
         // feedforward. The setpoint does not lead the estimate by more than
         // takeoff_max_lead, so nothing winds up while the vehicle is still on the ground.
+        // The acceleration of the profile is fed forward too: without it the velocity loop
+        // builds up an integral while speeding up and braking, and overshoots the target.
         const double remaining = takeoff_target_z_ - setpoint.position.z();
         const double sign = remaining >= 0.0 ? 1.0 : -1.0;
+        const double previous_velocity = setpoint.velocity.z();
         double speed = params_.takeoff_speed;
         if (params_.takeoff_acceleration > 0.0) {
           const double accelerating =
@@ -387,13 +400,25 @@ FlightModeMachine::update_setpoint(RobotState & robot_state, double dt, double n
           step = std::clamp(params_.takeoff_max_lead - lead, 0.0, step);
           speed = std::min(speed, step / dt);
         }
-        if (std::abs(remaining) > step && std::abs(remaining) > 1e-4) {
+        const bool at_target = std::abs(remaining) <= step || std::abs(remaining) <= 1e-4;
+        if (!at_target) {
           setpoint.position.z() += sign * step;
           setpoint.velocity.z() = sign * speed;
         } else {
           setpoint.position.z() = takeoff_target_z_;
           setpoint.velocity.z() = 0.0;
-          if (std::abs(estimate.position.z() - takeoff_target_z_) < 0.1) {
+        }
+        if (params_.takeoff_acceleration > 0.0) {
+          setpoint.acceleration.z() = slew_feedforward(
+            setpoint.acceleration.z(), (setpoint.velocity.z() - previous_velocity) / dt,
+            params_.takeoff_acceleration, dt);
+        }
+        if (at_target) {
+          // Leave once the feed-forward has faded out: LOITER does not touch it, and cutting
+          // it would step the thrust
+          if (std::abs(estimate.position.z() - takeoff_target_z_) < 0.1 &&
+            std::abs(setpoint.acceleration.z()) < 1e-9)
+          {
             if (mission_after_takeoff_) {
               start_waypoint(robot_state, 0);
               set_mode(robot_state, FlightMode::MISSION, "takeoff altitude reached");
@@ -536,14 +561,11 @@ FlightModeMachine::advance_leg(RobotState & robot_state, double dt, double speed
     // Acceleration feed-forward of the profile, bounded (a stall for max_lead is not a
     // jump) and jerk limited: the trapezoidal profile steps its acceleration, and a step
     // would go straight to thrust and tilt
-    double a = (leg_speed_ - previous_speed) / dt;
-    if (m.acceleration > 0.0) {
-      a = std::clamp(a, -m.acceleration, m.acceleration);
-    }
-    leg_acceleration_ += std::clamp(a - leg_acceleration_, -kMaxJerk * dt, kMaxJerk * dt);
+    leg_acceleration_ = slew_feedforward(
+      leg_acceleration_, (leg_speed_ - previous_speed) / dt, m.acceleration, dt);
     setpoint.acceleration = leg_acceleration_ * direction;
   } else {
-    leg_acceleration_ += std::clamp(-leg_acceleration_, -kMaxJerk * dt, kMaxJerk * dt);
+    leg_acceleration_ = slew_feedforward(leg_acceleration_, 0.0, m.acceleration, dt);
     setpoint.velocity.setZero();
     setpoint.acceleration.setZero();
   }

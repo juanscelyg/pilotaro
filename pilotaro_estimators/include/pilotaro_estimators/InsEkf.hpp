@@ -140,6 +140,12 @@ public:
   /// Set the velocity to a measurement, forgetting its correlations
   void reset_velocity(const Eigen::Vector3d & velocity, const Eigen::Vector3d & sigma);
 
+  /**
+   * @brief Add uncertainty to the position, for an error the filter does not know about
+   * @param error size of the possible error, per axis [m]
+   */
+  void inflate_position(const Eigen::Vector3d & error);
+
   /// Set the barometer offset so that the height matches the current z
   void reset_baro_bias(double height, double sigma);
 

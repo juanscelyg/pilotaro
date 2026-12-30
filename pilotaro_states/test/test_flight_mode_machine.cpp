@@ -157,6 +157,43 @@ TEST_F(FlightModeMachineTest, TakeoffAcceleratesAndBrakes)
   EXPECT_NEAR(state_.get_setpoint().velocity.z(), 0.0, 1e-9);
 }
 
+TEST_F(FlightModeMachineTest, TakeoffFeedsForwardTheAccelerationOfTheProfile)
+{
+  step(0.0);
+  ASSERT_TRUE(machine_.arming(state_, t_).success);
+  ASSERT_TRUE(machine_.takeoff(state_).success);
+  const double a = FlightModeParams().takeoff_acceleration;
+  double highest = 0.0;
+  double lowest = 0.0;
+  double previous = 0.0;
+  double max_change = 0.0;
+  for (int i = 0; i < 800 && state_.get_mode() == FlightMode::TAKEOFF; ++i) {
+    step(state_.get_setpoint().position.z());
+    const double ff = state_.get_setpoint().acceleration.z();
+    highest = std::max(highest, ff);
+    lowest = std::min(lowest, ff);
+    max_change = std::max(max_change, std::abs(ff - previous));
+    previous = ff;
+  }
+  ASSERT_EQ(state_.get_mode(), FlightMode::LOITER);
+  EXPECT_NEAR(highest, a, 1e-6);     // speeding up
+  EXPECT_NEAR(lowest, -a, 1e-6);     // braking
+  EXPECT_LE(max_change, 3.0 * 0.01 + 1e-9);    // jerk limited, also when it ends
+  EXPECT_NEAR(state_.get_setpoint().acceleration.z(), 0.0, 1e-9);    // LOITER keeps it
+}
+
+TEST_F(FlightModeMachineTest, TakeoffFeedForwardFadesOutWhileWaitingOnTheGround)
+{
+  step(0.0);
+  ASSERT_TRUE(machine_.arming(state_, t_).success);
+  ASSERT_TRUE(machine_.takeoff(state_).success);
+  for (int i = 0; i < 300; ++i) {
+    step(0.0);
+  }
+  EXPECT_EQ(state_.get_mode(), FlightMode::TAKEOFF);
+  EXPECT_NEAR(state_.get_setpoint().acceleration.z(), 0.0, 1e-9);
+}
+
 TEST_F(FlightModeMachineTest, TakeoffSetpointWaitsForTheVehicle)
 {
   step(0.0);

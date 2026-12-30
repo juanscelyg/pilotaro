@@ -18,7 +18,7 @@ flying --rtl--> RTL --(over the arming point)--> LANDING, DISARMED or LOITER
 |---|---|
 | `DISARMED` | Motors stopped. |
 | `ARMED` | On the ground (or at the surface), motors at `idle_rot_velocity`. |
-| `TAKEOFF` | Climbs `takeoff_altitude` from the arming point at `takeoff_speed` (dives if negative), accelerating and braking at `takeoff_acceleration`; the setpoint never leads the vehicle by more than `takeoff_max_lead`. |
+| `TAKEOFF` | Climbs `takeoff_altitude` from the arming point at `takeoff_speed` (dives if negative), accelerating and braking at `takeoff_acceleration`, which is also fed forward (jerk limited to 3 m/s³); the setpoint never leads the vehicle by more than `takeoff_max_lead`. |
 | `LOITER` | Holds its position and heading. |
 | `LANDING` | Descends at `landing_speed` keeping XY; disarms on touchdown. |
 | `OFFBOARD` | Follows the `offboard/pose` or `offboard/twist` setpoints. |

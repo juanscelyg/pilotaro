@@ -218,6 +218,12 @@ InsEkf::reset_velocity(const Eigen::Vector3d & velocity, const Eigen::Vector3d &
 }
 
 void
+InsEkf::inflate_position(const Eigen::Vector3d & error)
+{
+  P_.diagonal().segment<3>(kP) += error.cwiseAbs2();
+}
+
+void
 InsEkf::reset_baro_bias(double height, double sigma)
 {
   if (!initialized_) {

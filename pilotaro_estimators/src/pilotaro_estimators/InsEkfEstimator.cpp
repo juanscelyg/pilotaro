@@ -49,6 +49,12 @@ constexpr double kMaxImuGap = 0.1;
 // Accelerometer and gyro bounds to consider the vehicle still
 constexpr double kStillAccel = 0.5;    // |  |f| - g | [m/s^2]
 constexpr double kStillGyro = 0.1;     // |w| [rad/s]
+// Ground contact: vertical speed to be descending, and to be stopped [m/s]
+constexpr double kDescentSpeed = 0.2;
+constexpr double kStoppedSpeed = 0.15;
+// Max time from the last accepted sample of the descent to the first one stopped [s]: the
+// stop is sudden
+constexpr double kContactGap = 0.3;
 }  // namespace
 
 Eigen::Vector3d
@@ -124,6 +130,8 @@ InsEkfEstimator::on_initialize()
   gate_ = declare_parameter("innovation_gate", gate_);
   init_time_ = declare_parameter("init_time", init_time_);
   reset_timeout_ = declare_parameter("reset_timeout", reset_timeout_);
+  contact_samples_ = static_cast<int>(
+    declare_parameter("contact_samples", static_cast<int64_t>(contact_samples_)));
   aiding_timeout_ = declare_parameter("aiding_timeout", aiding_timeout_);
 
   InsEkfParams p;
@@ -340,6 +348,20 @@ InsEkfEstimator::process(const InsMeasurement & m)
       return false;
     case Type::kGnssVelocity: {
         const Eigen::Vector3d sigma = Eigen::Vector3d::Constant(gnss_velocity_sigma_);
+        if (ground_contact(m.a, m.stamp)) {
+          const Eigen::Vector3d error = m.a - filter_.velocity();
+          RCLCPP_INFO(
+            get_logger(), "INS EKF: ground contact, vertical velocity %.2f -> %.2f m/s",
+            filter_.velocity().z(), m.a.z());
+          filter_.reset_velocity(m.a, sigma);
+          // The position drifted with the wrong velocity since the contact
+          filter_.inflate_position(error * (m.stamp - descent_stamp_));
+          accepted_[static_cast<int>(m.type)] = m.stamp;
+          stopped_samples_ = 0;
+          descent_stamp_ = -1.0;
+          ++contacts_;
+          return false;
+        }
         fuse_or_reset(
           m.type, m.stamp, [&] {return filter_.update_velocity(m.a, sigma, gate_);},
           [&] {filter_.reset_velocity(m.a, sigma);});
@@ -384,6 +406,31 @@ InsEkfEstimator::process(const InsMeasurement & m)
       }
   }
   return false;
+}
+
+bool
+InsEkfEstimator::ground_contact(const Eigen::Vector3d & velocity, double stamp)
+{
+  const double tolerance = std::max(kStoppedSpeed, 3.0 * gnss_velocity_sigma_);
+  // All axes: the wrong impulse also has a horizontal part when a leg touches first
+  if ((velocity - filter_.velocity()).norm() < tolerance) {
+    // The filter agrees: nothing unexplained
+    stopped_samples_ = 0;
+    if (velocity.z() < -kDescentSpeed) {
+      descent_stamp_ = stamp;
+    }
+    return false;
+  }
+  if (std::abs(velocity.z()) > kStoppedSpeed) {
+    stopped_samples_ = 0;      // disagrees, but not stopped: an outlier
+    return false;
+  }
+  if (stopped_samples_ == 0) {
+    stopped_since_ = stamp;
+  }
+  ++stopped_samples_;
+  return contact_samples_ > 0 && stopped_samples_ >= contact_samples_ &&
+         descent_stamp_ >= 0.0 && stopped_since_ - descent_stamp_ < kContactGap;
 }
 
 template<typename Update, typename Reset>

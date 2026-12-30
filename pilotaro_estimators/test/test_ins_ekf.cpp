@@ -401,6 +401,93 @@ TEST_F(InsEkfEstimatorTest, RecoversWhenTheGnssKeepsBeingRejected)
   EXPECT_LT(estimator_->filter().velocity().norm(), 0.1);
 }
 
+// A descent at 0.5 m/s that ends on the ground at once. measured: velocity change of the
+// contact as the IMU sees it, 0 (the impulse falls between samples) or too large (its peak is
+// held for a whole period)
+class GroundContactTest : public InsEkfEstimatorTest
+{
+protected:
+  void run(double measured, double gnss_after)
+  {
+    start({0.05, 0.08});
+    InsMeasurement gnss, velocity, mag, baro;
+    gnss.type = InsMeasurement::Type::kGnss;
+    velocity.type = InsMeasurement::Type::kGnssVelocity;
+    mag.type = InsMeasurement::Type::kMag;
+    baro.type = InsMeasurement::Type::kBaro;
+    mag.a = Eigen::Vector3d(0.216, 0.0097, 0.429);
+    double z = 3.0;
+    double vz = 0.0;
+    double t = 0.0;
+    const auto tick = [&](int k, double az, double vz_gnss) {
+        if (k % 8 == 0) {
+          gnss.stamp = velocity.stamp = mag.stamp = baro.stamp = t;
+          gnss.a = Eigen::Vector3d(0.0, 0.0, z);
+          velocity.a = Eigen::Vector3d(0.0, 0.0, vz_gnss);
+          baro.scalar = z;
+          for (const auto & m : {mag, gnss, velocity, baro}) {
+            estimator_->process(m);
+          }
+        }
+        estimator_->process(imu(t, Eigen::Vector3d(0.0, 0.0, kG + az)));
+        t += kDt;
+      };
+    for (int k = 0; k < 500; ++k) {
+      tick(k, 0.0, 0.0);
+    }
+    ASSERT_TRUE(estimator_->filter().initialized());
+    for (int k = 0; k < 125; ++k) {      // to -0.5 m/s
+      vz -= kDt;
+      z += vz * kDt;
+      tick(k, -1.0, vz);
+    }
+    for (int k = 0; k < 500; ++k) {
+      z += vz * kDt;
+      tick(k, 0.0, vz);
+    }
+    ASSERT_EQ(estimator_->contacts(), 0);
+    ASSERT_NEAR(estimator_->filter().velocity().z(), -0.5, 0.05);
+    vz = gnss_after;
+    tick(1, measured / kDt, vz);
+    for (int k = 1; k < 75; ++k) {      // 0.3 s
+      tick(k, 0.0, vz);
+    }
+    height_error_ = estimator_->filter().position().z() - z;
+  }
+
+  double height_error_{0.0};
+};
+
+TEST_F(GroundContactTest, ImpulseMissedByTheImu)
+{
+  run(0.0, 0.0);
+  EXPECT_EQ(estimator_->contacts(), 1);
+  EXPECT_EQ(estimator_->resets(), 0);
+  EXPECT_NEAR(estimator_->filter().velocity().z(), 0.0, 0.05);
+  EXPECT_NEAR(height_error_, 0.0, 0.03);
+}
+
+TEST_F(GroundContactTest, ImpulseHeldForAWholePeriod)
+{
+  run(1.8, 0.0);
+  EXPECT_EQ(estimator_->contacts(), 1);
+  EXPECT_NEAR(estimator_->filter().velocity().z(), 0.0, 0.05);
+  EXPECT_NEAR(height_error_, 0.0, 0.05);
+}
+
+TEST_F(GroundContactTest, AStopTheImuMeasuresIsNotAContact)
+{
+  run(0.5, 0.0);
+  EXPECT_EQ(estimator_->contacts(), 0);
+  EXPECT_NEAR(estimator_->filter().velocity().z(), 0.0, 0.05);
+}
+
+TEST_F(GroundContactTest, AGnssJumpWithoutStoppingIsNotAContact)
+{
+  run(0.0, -2.0);
+  EXPECT_EQ(estimator_->contacts(), 0);
+}
+
 TEST_F(InsEkfEstimatorTest, PositionIsUnknownWithoutAiding)
 {
   InsMeasurement gnss;
