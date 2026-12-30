@@ -3,7 +3,7 @@
 <package format="3">
   <name>pilotaro_gazebo</name>
   <version>0.0.0</version>
-  <description>pilotaro gazebo: worlds, launch files and a flight check to fly one or several vehicles (x500, bebop2) with pilotaro in Gazebo Harmonic.</description>
+  <description>pilotaro gazebo: worlds, launch files and a flight check to fly one or several vehicles (x500, bebop2) with pilotaro in Gazebo.</description>
 
   <maintainer email="juanscelyg@gmail.com">Juan S. Cely G.</maintainer>
 

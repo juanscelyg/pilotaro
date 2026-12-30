@@ -4,8 +4,7 @@
   Licensed under the Apache License, Version 2.0
 
   Holybro X500 quadrotor for pilotaro, with its sensors (IMU, barometer, magnetometer, GPS,
-  front and downward cameras), rotor motor models and ground truth odometry for Gazebo
-  Harmonic.
+  front and downward cameras), rotor motor models and ground truth odometry for Gazebo.
 
   Geometry, masses and motor constants come from the PX4 x500 model
   (https://app.gazebosim.org/PX4/fuel/models/x500, CC-BY 4.0, Benjamin Perseghetti);

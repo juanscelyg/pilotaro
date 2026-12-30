@@ -5,7 +5,7 @@
 
   Parrot Bebop 2 quadrotor for pilotaro, with its sensors (IMU, barometer, magnetometer, GPS,
   front camera, vertical camera and ultrasonic altimeter), rotor motor models and ground
-  truth odometry for Gazebo Harmonic.
+  truth odometry for Gazebo.
 
   Sources:
     - Mass, inertia, propeller positions and meshes: "Parrot Bebop 2" model of Open Robotics
