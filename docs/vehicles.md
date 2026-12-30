@@ -3,16 +3,16 @@
 Each vehicle in `pilotaro_description` has its URDF in `urdf/<vehicle>.urdf.xacro`, built
 with the macros in [`urdf/common.xacro`](../pilotaro_description/urdf/common.xacro) (rotor with
 its `MulticopterMotorModel`, marine thruster with its `Thruster`, hydrodynamics, IMU,
-barometer, magnetometer, GPS, camera, rangefinder and odometry), and its parameters in
-`config/<vehicle>.params.yaml`. All topics are prefixed with the robot name.
+barometer, magnetometer, GPS, camera, rangefinder, 3D lidar, RGB-D camera and odometry), and
+its parameters in `config/<vehicle>.params.yaml`. All topics are prefixed with the robot name.
 
 | | x500 | bebop2 | bluerov2_heavy |
 |---|---|---|---|
 | Model | Holybro X500 (PX4) | Parrot Bebop 2 | Blue Robotics BlueROV2 Heavy (8 thrusters, PX4 model) |
-| Mass | 2.114 kg | 0.503 kg | 13.4 kg, buoyancy +0.98 N |
+| Mass | 2.064 kg | 0.503 kg | 13.4 kg, buoyancy +0.98 N |
 | Actuators (order) | 0 FR ccw, 1 RL ccw, 2 FL cw, 3 RR cw (PX4) | 0 FR ccw, 1 FL cw, 2 RL ccw, 3 RR cw (Parrot) | 4 horizontal at 45° (0 FR, 1 FL, 2 RR, 3 RL) and 4 vertical at the corners (4 FR up, 5 FL down, 6 RR down, 7 RL up) (PX4) |
 | `motor_constant` | 8.55e-6 N/(rad/s)² | 1.90e-6 N/(rad/s)² | 0.002 N/(rad/s)², ±49.7 N |
-| Hover / max | 778 / 1000 rad/s (T/W 1.65) | 805 / 1250 rad/s (T/W 2.4) | reversible, ±158 rad/s |
+| Hover / max | 769 / 1000 rad/s (T/W 1.69) | 805 / 1250 rad/s (T/W 2.4) | reversible, ±158 rad/s |
 | Controller / output | Cascade / MotorSpeed | Cascade / MotorSpeed | Underwater / Thruster |
 | IMU, magnetometer | 250, 50 Hz; IMU noise of the PX4 x500 model | 250, 50 Hz | 250, 50 Hz; IMU noise of the PX4 BlueROV2 Heavy model |
 | Barometer, GPS | 50, 10 Hz | 50, 10 Hz | |
@@ -26,7 +26,9 @@ barometer, magnetometer, GPS, camera, rangefinder and odometry), and its paramet
 
 Data sources:
 
-- **x500:** PX4 model on Fuel (geometry, masses, motors and meshes, CC-BY 4.0).
+- **x500:** PX4 model on Fuel (geometry, masses, motors and meshes, CC-BY 4.0). It has the
+  same mass and inertia as the PX4 x500, with and without cameras (their mass is part of the
+  frame), so that pilotaro and PX4 can be compared on one platform.
 - **bebop2:** mass, inertia tensor, propeller positions and meshes from Open Robotics'
   "Parrot Bebop 2" model on Fuel (CC0). Rotor thrust, torque and drag coefficients from the
   aerodynamic model identified in flight by S. Sun et al. (TU Delft, 2019,
@@ -52,6 +54,23 @@ The x500 and Bebop 2 meshes are downloaded from Fuel the first time (an internet
 is needed); the BlueROV2 Heavy meshes are installed with `pilotaro_description`. With
 `cameras:=false` the models have no cameras, which makes multi-drone simulations much
 lighter.
+
+## X500 with perception sensors
+
+`x500_perception` is the x500 with two more sensors for navigation, which `cameras:=false` does
+not remove. Everything else is the same vehicle: its URDF includes `x500.urdf.xacro`.
+
+| Sensor | Topics (`/<robot>/...`) | Data |
+|---|---|---|
+| Ouster OS1-32, on top | `os1/points` (`PointCloud2`), `os1/scan` (`LaserScan`) | 32 beams over 45°, 1024 points per turn, 0.5–120 m, 10 Hz |
+| Intel RealSense D435i, looking forward | `d435i/color/image`, `d435i/depth/image`, `d435i/{color,depth}/camera_info`, `d435i/depth/points`, `d435i/imu` | color 1280×720, 69°, 15 Hz; depth 424×240, 87°, 0.2–10 m, 15 Hz; IMU 200 Hz |
+
+They add 0.519 kg: 2.583 kg, hover at 850–871 of 1000 rad/s (T/W 1.35), so it has less thrust
+left for maneuvers and its own parameters, `config/x500_perception.params.yaml`.
+
+```bash
+ros2 launch pilotaro_gazebo sim.launch.py robots:=x500:x500_perception
+```
 
 ## Underwater vehicles and the `underwater` world
 
@@ -114,13 +133,14 @@ Motor constants and spin directions are read from the `MulticopterMotorModel` pl
 only changes the lines of the `vehicle` block and keeps `gravity` and `min_rot_velocity`,
 which are not in the URDF.
 
-No vehicle is symmetric about its center of mass:
+Not every vehicle is symmetric about its center of mass:
 
-- **x500:** the cameras move the center of mass 2 mm forward, so the `rotor_x` values are
-  0.1719 / -0.1761.
+- **x500:** symmetric, `rotor_x` is ±0.174.
+- **x500_perception:** the RGB-D camera moves the center of mass 4 mm forward, so the
+  `rotor_x` values are 0.1698 / -0.1782.
 - **Bebop 2:** the front propellers are at 0.085 m and the rear ones at 0.090 m.
 
-In both cases the front rotors carry slightly more thrust in hover. The controller's
+In the last two the front rotors carry slightly more thrust in hover. The controller's
 allocation accounts for it.
 
 ## Adding a vehicle

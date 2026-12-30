@@ -67,7 +67,7 @@ def generate_launch_description():
         'headless', default_value='false', description='Run Gazebo server only, without GUI'))
     ld.add_action(DeclareLaunchArgument('robot_name', default_value='x500'))
     ld.add_action(DeclareLaunchArgument(
-        'model', default_value='x500', description='Vehicle: x500, bebop2'))
+        'model', default_value='x500', description='Vehicle: x500, x500_perception, bebop2'))
     ld.add_action(DeclareLaunchArgument('x', default_value='-120.0'))
     ld.add_action(DeclareLaunchArgument('y', default_value='950.0'))
     ld.add_action(DeclareLaunchArgument('z', default_value='4.9'))

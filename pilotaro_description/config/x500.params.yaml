@@ -18,14 +18,14 @@
 
 /**/pilotaro_node:
   ros__parameters:
-    # Generated from x500.urdf.xacro by update_vehicle_params.py (2026-12-08)
+    # Generated from x500.urdf.xacro by update_vehicle_params.py (2026-12-30)
     vehicle:
-      mass: 2.63331                                          # [kg]
+      mass: 2.06431                                          # [kg]
       gravity: 9.8                                           # [m/s^2] (kept, not in the URDF)
-      inertia: [0.0288968, 0.0309622, 0.0465034]             # [kg m^2] about the center of mass
-      rotor_x: [0.16819, -0.17981, 0.16819, -0.17981]        # [m] from the center of mass
+      inertia: [0.0238395, 0.0239424, 0.044]                 # [kg m^2] about the center of mass
+      rotor_x: [0.174, -0.174, 0.174, -0.174]                # [m] from the center of mass
       rotor_y: [-0.174, 0.174, 0.174, -0.174]                # [m] from the center of mass
-      rotor_z: [0.0410624, 0.0410624, 0.0410624, 0.0410624]  # [m] from the center of mass
+      rotor_z: [0.0581309, 0.0581309, 0.0581309, 0.0581309]  # [m] from the center of mass
       # thrust direction (x, y, z) per rotor
       rotor_axis: [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
       rotor_direction: [1.0, 1.0, -1.0, -1.0]                # 1 = ccw, -1 = cw

@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!--
+  Copyright 2026 Juan S. Cely G.
+  Licensed under the Apache License, Version 2.0
+
+  Holybro X500 for navigation: the vehicle of x500.urdf.xacro (frame, rotors, sensors, cameras
+  and odometry) with a 3D lidar and an RGB-D camera. They add 0.519 kg, so it has its own
+  parameters, config/x500_perception.params.yaml, generated from this file by
+  scripts/update_vehicle_params.py.
+
+  Arguments: those of x500.urdf.xacro (name, cameras). cameras does not remove the lidar nor
+  the RGB-D camera.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="x500_perception">
+
+  <!-- Before the include: the first default of an argument is the one that counts -->
+  <xacro:arg name="name" default="x500_perception"/>
+
+  <xacro:include filename="x500.urdf.xacro"/>
+
+  <!-- An Ouster OS1-32 on top (32 beams over 45 deg, 1024 x 10 Hz, 0.5 - 120 m, 447 g) and an
+       Intel RealSense D435i looking forward (depth 87 deg at 424 x 240, 0.2 - 10 m; color
+       69 deg at 1280 x 720; BMI055 IMU; 72 g). The lidar is high enough over the rotors that
+       any ray hitting the frame is shorter than range_min -->
+  <xacro:pilotaro_lidar_3d robot="${name}" prefix="os1" x="0" y="0" z="0.11"
+                           channels="32" vfov="${pi / 4}" samples="1024" rate="10"
+                           range_min="0.5" range_max="120.0" stddev="0.015"
+                           mass="0.447" radius="0.0435" length="0.0742"/>
+  <xacro:pilotaro_rgbd_camera robot="${name}" prefix="d435i" x="0.15" y="0" z="-0.03" pitch="0"
+                              color_width="1280" color_height="720" color_hfov="1.2043"
+                              color_rate="15" depth_width="424" depth_height="240"
+                              depth_hfov="1.5184" depth_rate="15" depth_min="0.2"
+                              depth_max="10.0" imu_rate="200" mass="0.072"
+                              size_x="0.025" size_y="0.09" size_z="0.025"/>
+
+</robot>

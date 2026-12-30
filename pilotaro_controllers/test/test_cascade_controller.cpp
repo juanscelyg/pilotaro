@@ -186,8 +186,12 @@ TEST_F(CascadeControllerTest, RejectsInvalidTimeStep)
 
 TEST(CascadeController, ForwardCenterOfMassLoadsFrontRotors)
 {
-  // Default vehicle: the cameras move the center of mass forward
-  const pilotaro::VehicleParams vehicle;
+  // x500_perception (pilotaro_description/config): the RGB-D camera moves the center of mass
+  // forward
+  pilotaro::VehicleParams vehicle;
+  vehicle.mass = 2.58331;
+  vehicle.inertia = {0.0287874, 0.0304203, 0.0460501};
+  vehicle.rotor_x = {0.169819, -0.178181, 0.169819, -0.178181};
   CascadeController controller;
   ASSERT_TRUE(controller.configure(vehicle, CascadeGains()));
   std::vector<double> speeds;

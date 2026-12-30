@@ -15,6 +15,9 @@ ros2 launch pilotaro_gazebo sim.launch.py
 # The same with a Parrot Bebop 2
 ros2 launch pilotaro_gazebo sim.launch.py model:=bebop2 robots:=bebop2
 
+# The x500 with a 3D lidar and an RGB-D camera (its namespace is still /x500)
+ros2 launch pilotaro_gazebo sim.launch.py robots:=x500:x500_perception
+
 # A BlueROV2 Heavy in the underwater world (floats at the surface until armed)
 ros2 launch pilotaro_gazebo sim.launch.py world:=underwater robots:=rov:bluerov2_heavy
 ```

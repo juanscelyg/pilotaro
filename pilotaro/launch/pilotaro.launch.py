@@ -65,7 +65,8 @@ def generate_launch_description():
                     'multirobot system'))
     ld.add_action(DeclareLaunchArgument(
         'vehicle', default_value='x500',
-        description='Vehicle of pilotaro_description (x500, bebop2): loads '
+        description='Vehicle of pilotaro_description (x500, x500_perception, bebop2, '
+                    'bluerov2_heavy): loads '
                     'config/<vehicle>.params.yaml'))
     ld.add_action(DeclareLaunchArgument(
         'vehicle_params_file', default_value='',

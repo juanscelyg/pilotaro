@@ -114,11 +114,11 @@ struct ControlSetpoint
  */
 struct VehicleParams
 {
-  double mass{2.11431};                                 ///< [kg]
+  double mass{2.06431};                                 ///< [kg]
   double gravity{9.8};                                  ///< [m/s^2]
-  Eigen::Vector3d inertia{0.0238949, 0.0244645, 0.0444875};   ///< Diagonal, about the CoM [kg m^2]
+  Eigen::Vector3d inertia{0.0238395, 0.0239424, 0.044};   ///< Diagonal, about the CoM [kg m^2]
   /// [m] from the CoM (FLU)
-  std::vector<double> rotor_x{0.171872, -0.176128, 0.171872, -0.176128};
+  std::vector<double> rotor_x{0.174, -0.174, 0.174, -0.174};
   std::vector<double> rotor_y{-0.174, 0.174, 0.174, -0.174};   ///< [m] from the CoM (FLU)
   std::vector<double> rotor_z;                          ///< [m] from the CoM (FLU), empty: 0
   /// Thrust direction, body frame (FLU), 3 values per rotor. Empty: +z for every rotor
